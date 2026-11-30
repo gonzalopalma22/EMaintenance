@@ -1,0 +1,71 @@
+# Límites de memoria para correr todo el stack en una sola instancia EC2 t3.large (8 GB),
+# que es el tamaño máximo que permite el Learner Lab.
+#
+# Uso (desde la raíz del repositorio):
+#   export COMPOSE_FILE=docker-compose.yml:docker-compose.aws.yml
+#   docker compose up -d
+#
+# Este archivo solo agrega variables de entorno y límites de memoria: no cambia
+# puertos, redes ni volúmenes.
+#
+# Antes de usarlo, comprueba que los nombres coinciden con los de tu compose:
+#   docker compose -f docker-compose.yml -f docker-compose.aws.yml config --services
+
+services:
+  # Zookeeper no se toca: infra/kafka ya lo deja en -Xms64m -Xmx128m.
+
+  # Brokers de Kafka (infra/kafka los deja en 256m/512m; aquí se bajan un poco)
+  kafka-1:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+  kafka-2:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+  kafka-3:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+
+  # Nodos RabbitMQ (infra/rabbitmq). RabbitMQ calcula su alarma de memoria (40 %)
+  # a partir del límite del contenedor, así que 1g da ~400 MB de margen por nodo.
+  rabbit-1:
+    mem_limit: 1g
+  rabbit-2:
+    mem_limit: 1g
+
+  # Consola web de Kafka (infra/kafka-ui)
+  kafka-ui:
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx192m"
+
+  # Microservicios Spring Boot livianos
+  admin-rabbitmq:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -XX:+UseSerialGC"
+  admin-kafka:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -XX:+UseSerialGC"
+  ordenes-trabajo:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -XX:+UseSerialGC"
+  simulador-sensores:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -XX:+UseSerialGC"
+
+  # Microservicios Spring Boot con más carga (base de datos, Kafka o tráfico)
+  api-gateway:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m -XX:+UseSerialGC"
+  telemetria:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m -XX:+UseSerialGC"
+  alertas:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m -XX:+UseSerialGC"
+  analitica:
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m -XX:+UseSerialGC"
+
+  # Servicio Python (FastAPI + modelo): no usa heap de Java, se limita el contenedor.
+  # Si docker stats muestra que se acerca al tope o se reinicia, súbelo a 1g.
+  prediccion-ml:
+    mem_limit: 768m
