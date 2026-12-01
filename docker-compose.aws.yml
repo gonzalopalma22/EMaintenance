@@ -41,6 +41,8 @@ services:
   admin-rabbitmq:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -XX:+UseSerialGC"
+      # SecurityConfig lee app.cors.allowed-origins; sin esto solo acepta su valor por defecto.
+      APP_CORS_ALLOWED_ORIGINS: "${CORS_ORIGIN},http://localhost:5173"
   admin-kafka:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -XX:+UseSerialGC"
